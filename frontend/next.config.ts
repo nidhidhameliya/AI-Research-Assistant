@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
   // Remove 'standalone' — Vercel handles its own output format
   // Increase proxy body size limit so large file uploads don't get rejected
   experimental: {

@@ -39,10 +39,7 @@ def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] = Depen
         payload = decode_token(credentials.credentials)
         user_id = payload.get("sub")
         if not user_id:
-            raise ValueError("Missing sub claim")
-        user = get_user_by_id(user_id)
-        if not user:
-            raise ValueError("User not found")
-        return user
-    except Exception as exc:
-        raise HTTPException(status_code=401, detail="Invalid or expired token") from exc
+            return None
+        return get_user_by_id(user_id)
+    except Exception:
+        return None

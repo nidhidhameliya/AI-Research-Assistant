@@ -21,7 +21,7 @@ export default function ComparePage() {
       try {
         const data = await api.getSources();
         setSources(data.sources);
-        const defaults = data.sources.slice(0, 2).map((s) => s.filename || s.source);
+        const defaults = data.sources.slice(0, 2).map((source) => `${source.source}::${source.filename}`);
         setSelected(defaults);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load sources");
@@ -33,13 +33,16 @@ export default function ComparePage() {
   }, []);
 
   const selectedLabels = useMemo(() => {
-    return selected.map((name) => sources.find((s) => s.filename === name || s.source === name)?.filename || name);
+    return selected.map((identity) => {
+      const source = sources.find((item) => `${item.source}::${item.filename}` === identity);
+      return source?.filename || identity.split("::").pop() || identity;
+    });
   }, [selected, sources]);
 
-  const toggle = (name: string) => {
+  const toggle = (identity: string) => {
     setResult(null);
     setSelected((current) =>
-      current.includes(name) ? current.filter((item) => item !== name) : [...current, name]
+      current.includes(identity) ? current.filter((item) => item !== identity) : [...current, identity]
     );
   };
 
@@ -51,7 +54,11 @@ export default function ComparePage() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await api.compareDocuments(selected, question);
+      const selectedSources = selected.map((identity) => {
+        const source = sources.find((item) => `${item.source}::${item.filename}` === identity);
+        return source?.source || identity.split("::").pop() || identity;
+      });
+      const response = await api.compareDocuments(selectedSources, question);
       setResult(response.comparison);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Comparison failed");
@@ -116,12 +123,13 @@ export default function ComparePage() {
                     <p className="text-sm text-[hsl(215,20%,55%)]">Upload or index documents first.</p>
                   ) : (
                     sources.map((source) => {
+                      const identity = `${source.source}::${source.filename}`;
                       const name = source.filename || source.source;
-                      const isSelected = selected.includes(name);
+                      const isSelected = selected.includes(identity);
                       return (
                         <button
-                          key={name}
-                          onClick={() => toggle(name)}
+                          key={identity}
+                          onClick={() => toggle(identity)}
                           className={cn(
                             "flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-sm transition",
                             isSelected
@@ -148,8 +156,8 @@ export default function ComparePage() {
             )}
 
             <div className="grid gap-4 md:grid-cols-2">
-              {selectedLabels.slice(0, 2).map((label) => (
-                <div key={label} className="glass rounded-2xl border border-[hsl(222,47%,18%)] p-4">
+              {selectedLabels.slice(0, 2).map((label, index) => (
+                <div key={`${selected[index]}-${index}`} className="glass rounded-2xl border border-[hsl(222,47%,18%)] p-4">
                   <p className="mb-2 text-xs uppercase tracking-wider text-[hsl(215,20%,45%)]">{label}</p>
                   <p className="text-sm text-[hsl(215,20%,65%)]">
                     The comparison output will appear here after you run the request.

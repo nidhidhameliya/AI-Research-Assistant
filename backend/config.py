@@ -10,9 +10,9 @@ class Settings(BaseSettings):
 
     # Groq LLM
     groq_api_key: str = Field(default="", env="GROQ_API_KEY")
-    groq_chat_model: str = "llama-3.3-70b-versatile"
+    groq_chat_model: str = Field(default="qwen/qwen3.8-27b", env="GROQ_CHAT_MODEL")
     groq_vision_model: str = Field(
-        default="meta-llama/llama-4-scout-17b-16e-instruct",
+        default="qwen/qwen3.8-27b",
         env="GROQ_VISION_MODEL",
     )
 

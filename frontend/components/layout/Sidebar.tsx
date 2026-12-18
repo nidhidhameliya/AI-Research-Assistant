@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   MessageSquare,
   Upload,
@@ -12,11 +11,8 @@ import {
   Zap,
   GitCompareArrows,
   LineChart,
-  LogOut,
-  LogIn,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { clearAuthSession, getAuthToken } from "@/lib/auth";
 
 const navItems = [
   {
@@ -59,15 +55,7 @@ const navItems = [
 
 export function Sidebar() {
   const pathname = usePathname();
-  const router = useRouter();
   const isAuthRoute = pathname.startsWith("/auth");
-  const [mounted, setMounted] = useState(false);
-  const isSignedIn = mounted && Boolean(getAuthToken());
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMounted(true);
-  }, []);
 
   if (isAuthRoute) {
     return null;
@@ -146,20 +134,10 @@ export function Sidebar() {
               <p className="text-[9px] text-[hsl(215,20%,40%)]">RAG + Hybrid Search</p>
             </div>
           </div>
-          <button
-            onClick={() => {
-              if (isSignedIn) {
-                clearAuthSession();
-                router.push("/auth/login");
-              } else {
-                router.push("/auth/login");
-              }
-            }}
-            className="flex w-full items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-left text-xs text-[hsl(215,20%,65%)] transition hover:bg-white/5 hover:text-white"
-          >
-            {isSignedIn ? <LogOut className="h-3.5 w-3.5" /> : <LogIn className="h-3.5 w-3.5" />}
-            <span>{isSignedIn ? "Sign out" : "Sign in"}</span>
-          </button>
+          <div className="flex items-center gap-2 px-3 py-2 text-xs text-[hsl(215,20%,65%)]">
+            <span className="h-2 w-2 rounded-full bg-green-400" />
+            <span>Local mode</span>
+          </div>
         </div>
       </div>
     </aside>
