@@ -47,3 +47,5 @@ tmp/
 .vercel
 versel token.txt
 vercel token.txt
+
+supabase password.txt
