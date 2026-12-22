@@ -151,7 +151,14 @@ export default function AdminPage() {
               <h2 className="text-xs font-semibold uppercase tracking-wider text-[hsl(215,20%,45%)]">
                 Indexed Sources
               </h2>
-              <SourcesTable sources={sources.sources} totalChunks={sources.total_chunks} />
+              <SourcesTable
+                sources={sources.sources}
+                totalChunks={sources.total_chunks}
+                onDeleteSource={async (source) => {
+                  await api.deleteSource(source);
+                  await fetchData();
+                }}
+              />
             </section>
           )}
         </div>

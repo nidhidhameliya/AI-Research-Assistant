@@ -15,6 +15,8 @@ interface RecentChatsProps {
 export function RecentChats({ activeChatId, onSelect, onNewChat }: RecentChatsProps) {
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [deletingChatId, setDeletingChatId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const refresh = async () => {
     setIsLoading(true);
@@ -37,14 +39,32 @@ export function RecentChats({ activeChatId, onSelect, onNewChat }: RecentChatsPr
   };
 
   const handleDelete = async (chatId: string) => {
-    await api.deleteChat(chatId);
-    if (chatId === activeChatId) {
-      const nextId = await onNewChat();
+    if (deletingChatId) return;
+
+    setDeletingChatId(chatId);
+    setDeleteError(null);
+    try {
+      try {
+        await api.deleteChat(chatId);
+      } catch (error) {
+        if (!(error instanceof Error) || error.message !== "Chat not found") {
+          throw error;
+        }
+      }
+
+      if (chatId === activeChatId) {
+        const nextId = await onNewChat();
+        await refresh();
+        onSelect(nextId);
+        return;
+      }
+
       await refresh();
-      onSelect(nextId);
-      return;
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Failed to delete chat");
+    } finally {
+      setDeletingChatId(null);
     }
-    await refresh();
   };
 
   return (
@@ -58,6 +78,12 @@ export function RecentChats({ activeChatId, onSelect, onNewChat }: RecentChatsPr
           New Chat
         </button>
       </div>
+
+      {deleteError && (
+        <p role="alert" className="mx-3 mt-3 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-300">
+          {deleteError}
+        </p>
+      )}
 
       <div className="flex-1 overflow-y-auto p-3 space-y-2">
         {isLoading ? (
@@ -100,10 +126,15 @@ export function RecentChats({ activeChatId, onSelect, onNewChat }: RecentChatsPr
                 <div className="mt-2 flex justify-end">
                   <button
                     onClick={() => handleDelete(chat.id)}
-                    className="rounded-lg p-1.5 text-[hsl(215,20%,50%)] opacity-0 transition group-hover:opacity-100 hover:bg-red-500/10 hover:text-red-300"
+                    disabled={deletingChatId !== null}
+                    className="rounded-lg p-1.5 text-[hsl(215,20%,50%)] opacity-0 transition group-hover:opacity-100 hover:bg-red-500/10 hover:text-red-300 disabled:cursor-wait disabled:opacity-50"
                     title="Delete chat"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    {deletingChatId === chat.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-3.5 w-3.5" />
+                    )}
                   </button>
                 </div>
               </div>

@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import type { SourceItem } from "@/lib/api";
-import { FileText, AlertTriangle, BookOpen, Code, Image, GitFork, ChevronLeft, ChevronRight } from "lucide-react";
+import { FileText, AlertTriangle, BookOpen, Code, Image, GitFork, ChevronLeft, ChevronRight, Loader2, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SourcesTableProps {
   sources: SourceItem[];
   totalChunks: number;
+  onDeleteSource: (source: string) => Promise<void>;
 }
 
 const DOC_TYPE_CONFIG: Record<string, { icon: typeof FileText; label: string; color: string }> = {
@@ -25,9 +26,11 @@ const DOC_TYPE_CONFIG: Record<string, { icon: typeof FileText; label: string; co
 
 const PAGE_SIZE = 10;
 
-export function SourcesTable({ sources, totalChunks }: SourcesTableProps) {
+export function SourcesTable({ sources, totalChunks, onDeleteSource }: SourcesTableProps) {
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState("");
+  const [deletingSource, setDeletingSource] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const filtered = sources.filter((s) =>
     s.filename.toLowerCase().includes(search.toLowerCase()) ||
@@ -36,6 +39,20 @@ export function SourcesTable({ sources, totalChunks }: SourcesTableProps) {
 
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paged = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+
+  const handleDelete = async (source: SourceItem) => {
+    if (deletingSource || !window.confirm(`Remove "${source.filename}" from the index?`)) return;
+
+    setDeletingSource(source.source);
+    setDeleteError(null);
+    try {
+      await onDeleteSource(source.source);
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Failed to remove source");
+    } finally {
+      setDeletingSource(null);
+    }
+  };
 
   const formatDate = (iso: string) => {
     if (!iso) return "—";
@@ -68,6 +85,12 @@ export function SourcesTable({ sources, totalChunks }: SourcesTableProps) {
         </p>
       </div>
 
+      {deleteError && (
+        <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-300">
+          {deleteError}
+        </p>
+      )}
+
       {/* Table */}
       <div className="glass rounded-2xl border border-[hsl(222,47%,18%)] overflow-hidden">
         <table className="w-full text-sm">
@@ -82,12 +105,13 @@ export function SourcesTable({ sources, totalChunks }: SourcesTableProps) {
               <th className="text-left px-4 py-3 text-[10px] font-semibold text-[hsl(215,20%,45%)] uppercase tracking-wider hidden md:table-cell">
                 Indexed At
               </th>
+              <th className="px-4 py-3" aria-label="Actions" />
             </tr>
           </thead>
           <tbody>
             {paged.length === 0 ? (
               <tr>
-                <td colSpan={3} className="px-4 py-8 text-center text-[hsl(215,20%,45%)] text-sm">
+                <td colSpan={4} className="px-4 py-8 text-center text-[hsl(215,20%,45%)] text-sm">
                   {search ? "No sources match your search" : "No sources indexed yet"}
                 </td>
               </tr>
@@ -120,6 +144,23 @@ export function SourcesTable({ sources, totalChunks }: SourcesTableProps) {
                       <span className="text-[hsl(215,20%,45%)] text-xs">
                         {formatDate(source.indexed_at)}
                       </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {source.source_type === "upload" && (
+                        <button
+                          onClick={() => handleDelete(source)}
+                          disabled={deletingSource !== null}
+                          aria-label={`Remove ${source.filename} from index`}
+                          title="Remove from index"
+                          className="rounded-lg p-2 text-[hsl(215,20%,50%)] transition hover:bg-red-500/10 hover:text-red-300 disabled:cursor-wait disabled:opacity-50"
+                        >
+                          {deletingSource === source.source ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );

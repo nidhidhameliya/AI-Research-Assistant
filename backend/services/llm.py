@@ -90,33 +90,8 @@ Answer the question based on the context above. Include inline citations like [S
     return messages
 
 
-def _fallback_answer(messages: List[dict]) -> str:
-    user_message = next((message for message in reversed(messages) if message.get("role") == "user"), None)
-    content = user_message.get("content", "") if user_message else ""
-
-    question = ""
-    context = ""
-    if "Question:" in content:
-        question = content.split("Question:", 1)[1].split("Knowledge Base Context:", 1)[0].strip()
-    if "Knowledge Base Context:" in content:
-        context = content.split("Knowledge Base Context:", 1)[1].split("\n\nAnswer the question", 1)[0].strip()
-
-    if not context or "No relevant documentation found" in context:
-        return "I could not find relevant documentation for this question. Try uploading or indexing documents first."
-
-    excerpts = []
-    for block in context.split("\n\n")[:3]:
-        source = "Unknown source"
-        source_match = re.search(r"Source:\s*(.+)", block)
-        if source_match:
-            source = source_match.group(1).strip()
-        excerpt = block.split("---\n", 1)[1].strip() if "---\n" in block else block
-        excerpt = re.sub(r"\s+", " ", excerpt).strip()
-        if excerpt:
-            excerpts.append(f"### {source}\n{excerpt[:900]}\n\n[SOURCE: {source}]")
-
-    heading = f"## Retrieved context for: {question}" if question else "## Retrieved context"
-    return f"{heading}\n\n" + "\n\n".join(excerpts)
+class LLMUnavailableError(RuntimeError):
+    """Raised when the configured chat model cannot generate a response."""
 
 
 async def stream_completion(messages: List[dict]) -> AsyncIterator[str]:
@@ -136,8 +111,10 @@ async def stream_completion(messages: List[dict]) -> AsyncIterator[str]:
             if chunk.choices[0].delta.content:
                 yield chunk.choices[0].delta.content
     except Exception as e:
-        logger.error("LLM unavailable; using retrieved-context fallback", error=str(e))
-        yield _fallback_answer(messages)
+        logger.error("LLM request failed", error=str(e))
+        raise LLMUnavailableError(
+            "The AI model is unavailable. Check the backend's Groq API key and try again."
+        ) from e
 
 
 async def stream_answer(

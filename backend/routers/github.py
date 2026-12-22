@@ -139,6 +139,7 @@ async def index_github_repo(request: GitHubIndexRequest) -> GitHubIndexResponse:
                         "filename": f"{relative_path}",
                         "repo": repo_identifier,
                         "repo_url": repo_url,
+                        "source_type": "github",
                         "doc_type": doc_type,
                         "indexed_at": now,
                         "chunk_index": i,

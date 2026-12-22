@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from db.chroma import get_collection
-from services.llm import get_answer_from_messages
+from services.llm import LLMUnavailableError, get_answer_from_messages
 from security import get_current_user
 
 router = APIRouter()
@@ -76,7 +76,10 @@ async def compare_documents(request: CompareRequest, _user=Depends(get_current_u
         },
     ]
 
-    answer = await get_answer_from_messages(messages)
+    try:
+        answer = await get_answer_from_messages(messages)
+    except LLMUnavailableError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
 
     return CompareResponse(
         comparison={

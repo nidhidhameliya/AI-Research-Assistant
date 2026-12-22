@@ -49,6 +49,18 @@ def increment_chunks(count: int):
     _save(data)
 
 
+def decrement_documents(count: int = 1):
+    data = _load()
+    data["documents_indexed"] = max(0, data.get("documents_indexed", 0) - count)
+    _save(data)
+
+
+def decrement_chunks(count: int):
+    data = _load()
+    data["chunks_stored"] = max(0, data.get("chunks_stored", 0) - count)
+    _save(data)
+
+
 def increment_repositories(count: int = 1):
     data = _load()
     data["repositories_indexed"] += count

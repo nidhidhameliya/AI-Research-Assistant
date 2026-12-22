@@ -89,6 +89,7 @@ async def upload_document(file: UploadFile = File(...)) -> UploadResponse:
                 "source": file.filename,
                 "filename": file.filename,
                 "doc_type": doc_type,
+                "source_type": "upload",
                 "indexed_at": now,
                 "chunk_index": i,
             }

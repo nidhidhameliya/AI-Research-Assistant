@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from typing import AsyncIterator, Optional
 
@@ -23,11 +24,35 @@ from db.chat_store import (
 from db.metrics_store import record_metric
 from db.stats_store import record_query
 from security import get_current_user
-from services.llm import get_answer, parse_knowledge_cards, stream_answer, strip_knowledge_cards
+from services.llm import (
+    LLMUnavailableError,
+    get_answer,
+    parse_knowledge_cards,
+    stream_answer,
+    strip_knowledge_cards,
+)
 from services.retrieval import RetrievalResult, hybrid_search
 
 logger = structlog.get_logger()
 router = APIRouter()
+GREETING_MESSAGES = {
+    "hi",
+    "hi there",
+    "hello",
+    "hello there",
+    "hey",
+    "hey there",
+    "hiya",
+    "howdy",
+    "good morning",
+    "good afternoon",
+    "good evening",
+}
+
+
+def _is_greeting(question: str) -> bool:
+    normalized = re.sub(r"[^\w\s]", "", question.casefold()).strip()
+    return normalized in GREETING_MESSAGES
 
 
 class ChatRequest(BaseModel):
@@ -164,6 +189,29 @@ async def chat(request: ChatRequest, user=Depends(get_current_user)):
     if is_new_chat:
         update_chat_title(chat_id, generate_chat_title(request.question))
 
+    if _is_greeting(request.question):
+        answer = "Hi! I can help with your indexed engineering documents. What would you like to know?"
+        append_message(chat_id, "assistant", answer)
+        elapsed = (time.time() - start) * 1000
+
+        if request.stream:
+            return StreamingResponse(
+                _stream_greeting(chat_id, answer, elapsed),
+                media_type="text/event-stream",
+                headers={
+                    "Cache-Control": "no-cache",
+                    "X-Accel-Buffering": "no",
+                },
+            )
+
+        return ChatResponse(
+            chat_id=chat_id,
+            answer=answer,
+            sources=[],
+            knowledge_cards=[],
+            response_time_ms=round(elapsed, 1),
+        )
+
     retrieval_started = time.time()
     results = await hybrid_search(
         question=request.question,
@@ -192,7 +240,10 @@ async def chat(request: ChatRequest, user=Depends(get_current_user)):
         )
 
     llm_started = time.time()
-    full_answer = await get_answer(request.question, results, history=history)
+    try:
+        full_answer = await get_answer(request.question, results, history=history)
+    except LLMUnavailableError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
     llm_latency_ms = (time.time() - llm_started) * 1000
     elapsed = (time.time() - start) * 1000
     cards = parse_knowledge_cards(full_answer)
@@ -221,6 +272,15 @@ async def chat(request: ChatRequest, user=Depends(get_current_user)):
     )
 
 
+async def _stream_greeting(chat_id: str, answer: str, response_time_ms: float) -> AsyncIterator[str]:
+    """Stream a greeting without retrieving documents or calling the model."""
+    yield f"data: {json.dumps({'type': 'chat', 'chat_id': chat_id})}\n\n"
+    yield f"data: {json.dumps({'type': 'sources', 'sources': []})}\n\n"
+    yield f"data: {json.dumps({'type': 'token', 'content': answer})}\n\n"
+    yield f"data: {json.dumps({'type': 'done', 'knowledge_cards': [], 'response_time_ms': round(response_time_ms, 1)})}\n\n"
+    yield "data: [DONE]\n\n"
+
+
 async def _stream_response(
     *,
     chat_id: str,
@@ -243,10 +303,14 @@ async def _stream_response(
 
     full_answer = ""
     llm_started = time.time()
-    async for token in stream_answer(question, results, history=history):
-        full_answer += token
-        token_payload = json.dumps({"type": "token", "content": token})
-        yield f"data: {token_payload}\n\n"
+    try:
+        async for token in stream_answer(question, results, history=history):
+            full_answer += token
+            token_payload = json.dumps({"type": "token", "content": token})
+            yield f"data: {token_payload}\n\n"
+    except LLMUnavailableError as error:
+        yield f"data: {json.dumps({'type': 'error', 'message': str(error)})}\n\n"
+        return
 
     llm_latency_ms = (time.time() - llm_started) * 1000
     cards = parse_knowledge_cards(full_answer)

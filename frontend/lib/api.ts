@@ -81,6 +81,7 @@ export interface SourceItem {
   filename: string;
   doc_type: string;
   indexed_at: string;
+  source_type: "upload" | "github" | "mixed";
 }
 
 export interface SourcesResponse {
@@ -231,6 +232,13 @@ class ApiClient {
 
   async getSources(): Promise<SourcesResponse> {
     return this.request<SourcesResponse>("/sources");
+  }
+
+  async deleteSource(source: string): Promise<{ source: string; deleted_chunks: number }> {
+    return this.request<{ source: string; deleted_chunks: number }>("/sources", {
+      method: "DELETE",
+      body: JSON.stringify({ source }),
+    });
   }
 
   async getStats(): Promise<StatsResponse> {
