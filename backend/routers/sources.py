@@ -1,7 +1,7 @@
-"""List indexed documents and remove manually uploaded sources."""
+"""List indexed documents and remove individual sources."""
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from db.chroma import delete_uploaded_source, get_all_documents_metadata, get_total_chunks
+from db.chroma import delete_indexed_source, get_all_documents_metadata, get_total_chunks
 from db.stats_store import decrement_documents, decrement_chunks
 import structlog
 
@@ -51,16 +51,14 @@ async def get_sources() -> SourcesResponse:
 
 @router.delete("/sources", response_model=DeleteSourceResponse)
 async def remove_source(request: DeleteSourceRequest) -> DeleteSourceResponse:
-    """Remove a manually uploaded source and its chunks from the knowledge base."""
-    try:
-        deleted_chunks = delete_uploaded_source(request.source)
-    except ValueError as error:
-        raise HTTPException(status_code=403, detail=str(error)) from error
+    """Remove one exact indexed source and its chunks from the knowledge base."""
+    deleted_chunks, source_type = delete_indexed_source(request.source)
 
     if deleted_chunks == 0:
         raise HTTPException(status_code=404, detail="Source not found")
 
-    decrement_documents()
+    if source_type == "upload":
+        decrement_documents()
     decrement_chunks(deleted_chunks)
-    logger.info("Uploaded source removed", source=request.source, chunks=deleted_chunks)
+    logger.info("Indexed source removed", source=request.source, chunks=deleted_chunks)
     return DeleteSourceResponse(source=request.source, deleted_chunks=deleted_chunks)

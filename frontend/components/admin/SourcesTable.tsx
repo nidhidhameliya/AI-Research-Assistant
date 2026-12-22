@@ -146,21 +146,19 @@ export function SourcesTable({ sources, totalChunks, onDeleteSource }: SourcesTa
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {source.source_type === "upload" && (
-                        <button
-                          onClick={() => handleDelete(source)}
-                          disabled={deletingSource !== null}
-                          aria-label={`Remove ${source.filename} from index`}
-                          title="Remove from index"
-                          className="rounded-lg p-2 text-[hsl(215,20%,50%)] transition hover:bg-red-500/10 hover:text-red-300 disabled:cursor-wait disabled:opacity-50"
-                        >
-                          {deletingSource === source.source ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Trash2 className="h-4 w-4" />
-                          )}
-                        </button>
-                      )}
+                      <button
+                        onClick={() => handleDelete(source)}
+                        disabled={deletingSource !== null}
+                        aria-label={`Remove ${source.filename} from index`}
+                        title="Remove from index"
+                        className="rounded-lg p-2 text-[hsl(215,20%,50%)] transition hover:bg-red-500/10 hover:text-red-300 disabled:cursor-wait disabled:opacity-50"
+                      >
+                        {deletingSource === source.source ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-4 w-4" />
+                        )}
+                      </button>
                     </td>
                   </tr>
                 );

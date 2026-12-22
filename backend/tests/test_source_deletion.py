@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from db.chroma import delete_uploaded_source
+from db.chroma import delete_indexed_source
 
 
 class FakeCollection:
@@ -26,7 +26,7 @@ class FakeCollection:
             self.rows.pop(item_id, None)
 
 
-class DeleteUploadedSourceTests(unittest.TestCase):
+class DeleteIndexedSourceTests(unittest.TestCase):
     def test_deletes_all_chunks_for_an_uploaded_source(self) -> None:
         collection = FakeCollection({
             "upload-1": {"source": "notes.txt", "source_type": "upload"},
@@ -35,9 +35,10 @@ class DeleteUploadedSourceTests(unittest.TestCase):
         })
 
         with patch("db.chroma.get_collection", return_value=collection):
-            deleted = delete_uploaded_source("notes.txt")
+            deleted, source_type = delete_indexed_source("notes.txt")
 
         self.assertEqual(deleted, 2)
+        self.assertEqual(source_type, "upload")
         self.assertEqual(collection.deleted, ["upload-1", "upload-2"])
         self.assertIn("other", collection.rows)
 
@@ -47,33 +48,42 @@ class DeleteUploadedSourceTests(unittest.TestCase):
         })
 
         with patch("db.chroma.get_collection", return_value=collection):
-            deleted = delete_uploaded_source("legacy.pdf")
+            deleted, source_type = delete_indexed_source("legacy.pdf")
 
         self.assertEqual(deleted, 1)
+        self.assertEqual(source_type, "upload")
 
-    def test_refuses_to_delete_github_sources(self) -> None:
+    def test_deletes_only_the_exact_github_file(self) -> None:
         collection = FakeCollection({
-            "github": {
+            "readme": {
                 "source": "org/repo/README.md",
+                "source_type": "github",
+                "repo": "org/repo",
+            },
+            "app": {
+                "source": "org/repo/app.py",
                 "source_type": "github",
                 "repo": "org/repo",
             },
         })
 
         with patch("db.chroma.get_collection", return_value=collection):
-            with self.assertRaisesRegex(ValueError, "Only manually uploaded sources"):
-                delete_uploaded_source("org/repo/README.md")
+            deleted, source_type = delete_indexed_source("org/repo/README.md")
 
-        self.assertEqual(collection.deleted, [])
-        self.assertIn("github", collection.rows)
+        self.assertEqual(deleted, 1)
+        self.assertEqual(source_type, "github")
+        self.assertEqual(collection.deleted, ["readme"])
+        self.assertNotIn("readme", collection.rows)
+        self.assertIn("app", collection.rows)
 
     def test_returns_zero_when_source_is_missing(self) -> None:
         collection = FakeCollection({})
 
         with patch("db.chroma.get_collection", return_value=collection):
-            deleted = delete_uploaded_source("missing.txt")
+            deleted, source_type = delete_indexed_source("missing.txt")
 
         self.assertEqual(deleted, 0)
+        self.assertEqual(source_type, "unknown")
 
 
 if __name__ == "__main__":

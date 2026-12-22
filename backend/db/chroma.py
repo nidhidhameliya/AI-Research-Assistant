@@ -60,26 +60,26 @@ def get_all_documents_metadata() -> list[dict]:
     return list(seen.values())
 
 
-def delete_uploaded_source(source: str) -> int:
-    """Delete all indexed chunks for a manual upload, never GitHub content."""
+def delete_indexed_source(source: str) -> tuple[int, str]:
+    """Delete all chunks matching one exact source filename from the index."""
     collection = get_collection()
     results = collection.get(where={"source": source}, include=["metadatas"])
     ids = results.get("ids") or []
     metadatas = results.get("metadatas") or []
 
     if not ids:
-        return 0
+        return 0, "unknown"
 
-    for metadata in metadatas:
-        if (
-            metadata is None
-            or metadata.get("repo")
-            or metadata.get("source_type") not in {None, "upload"}
-        ):
-            raise ValueError("Only manually uploaded sources can be deleted")
+    source_types = {
+        "github" if metadata and (
+            metadata.get("repo") or metadata.get("source_type") == "github"
+        ) else "upload"
+        for metadata in metadatas
+    }
+    source_type = next(iter(source_types)) if len(source_types) == 1 else "mixed"
 
     collection.delete(ids=ids)
-    return len(ids)
+    return len(ids), source_type
 
 
 def get_total_chunks() -> int:
